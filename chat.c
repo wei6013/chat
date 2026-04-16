@@ -1,10 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <arpa/inet.h>
-#include <pthread.h>
-#include <semaphore.h>
+#include <unistd.h> //close()
+#include <arpa/inet.h> //sockaddr_in socket inet_addr
+#include <pthread.h> //pthread
+#include <semaphore.h> //sem_t
 
 #define PORT 6013
 
@@ -19,13 +19,15 @@ void *handle_client(void *arg)
     char buffer[1024];
     int len;
 
-    while((len = recv(my_sock, buffer, sizeof(buffer)-1, 0)) > 0)
+    while((len = recv(my_sock, buffer, sizeof(buffer)-1, 0)) > 0)//local typing 
     {
         buffer[len] = '\0';
+        char big_buffer[1200];
+        int big_len = sprintf(big_buffer, "User%d: %s", my_id+1, buffer);
 
         sem_wait(&lock);//critical section
         if(client_socks[1-my_id] != -1)
-            send(client_socks[1-my_id], buffer, len, 0);
+            send(client_socks[1-my_id], big_buffer, big_len, 0);//send to the other
         sem_post(&lock);//critical section
     }
 
@@ -41,6 +43,8 @@ int main()
     pthread_t threads[2];
     int ids[2] = {0, 1};
 
+    setsockopt(server_sock, SOL_SOCKET, SO_REUSEADDR, &(int){1}, sizeof(int));
+
     sem_init(&lock, 0, 1);
     server_sock = socket(AF_INET, SOCK_STREAM, 0);
 
@@ -49,6 +53,7 @@ int main()
     server.sin_port = htons(PORT);
 
     bind(server_sock, (struct sockaddr *)&server, sizeof(server));
+    listen(server_sock, 2);
 
     printf("等待兩人連線......\n");
 
